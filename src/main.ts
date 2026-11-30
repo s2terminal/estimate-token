@@ -10,6 +10,10 @@ import { $ } from "./ui/dom.ts";
 import { renderResults } from "./ui/results.ts";
 
 const MAX_LIST = 200;
+/** 2カラム表示に切り替わる幅。style.css の @media (min-width:56.3125em) と同じ */
+const WIDE = window.matchMedia("(min-width: 56.3125em)");
+/** focusgroup 属性(矢印キーでのタブ移動)にブラウザが対応しているか */
+const HAS_FOCUSGROUP = Object.hasOwn(HTMLElement.prototype, "focusGroup");
 
 let DATA: PriceData;
 let S: State;
@@ -44,7 +48,13 @@ function render() {
   $("snapId").textContent = DATA.snapshot;
   $("fxChip").textContent = String(fx());
   $("fxDate").textContent = S.fx != null ? "(手入力)" : `(${DATA.sources.fx.date}${DATA.sources.fx.stale ? "・前回値" : ""})`;
-  document.querySelectorAll<HTMLButtonElement>(".tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === S.t)));
+  document.querySelectorAll<HTMLButtonElement>(".tabs button").forEach((b) => {
+    const on = b.dataset.tab === S.t;
+    b.setAttribute("aria-selected", String(on));
+    // フォーカスがタブ列に入ったとき、選択中のタブに着くようにする
+    b.toggleAttribute("focusgroupstart", on);
+    if (!HAS_FOCUSGROUP) b.tabIndex = on ? 0 : -1;
+  });
   $("fs-llm").hidden = S.t !== "llm";
   $("fs-img").hidden = S.t !== "img";
   $("hitRow").hidden = !S.llm.c;
@@ -200,14 +210,29 @@ function bind() {
     syncInputs();
     render();
   });
-  document.querySelectorAll<HTMLButtonElement>(".tabs button").forEach((b) =>
-    b.addEventListener("click", () => {
-      S.t = b.dataset.tab as Tab;
-      fillFilterOptions();
-      renderModelList();
-      render();
-    }),
-  );
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>(".tabs button")];
+  const selectTab = (b: HTMLButtonElement) => {
+    if (S.t === b.dataset.tab) return;
+    S.t = b.dataset.tab as Tab;
+    fillFilterOptions();
+    renderModelList();
+    render();
+  };
+  // 選択はフォーカスに追従させる(クリック・矢印キーのどちらでも)
+  tabs.forEach((b) => {
+    b.addEventListener("click", () => selectTab(b));
+    b.addEventListener("focus", () => selectTab(b));
+  });
+  // focusgroup 未対応のブラウザ向けに、矢印キーとHome/Endでのタブ移動だけを補う
+  if (!HAS_FOCUSGROUP)
+    $("form").querySelector(".tabs")!.addEventListener("keydown", (e) => {
+      const ke = e as KeyboardEvent;
+      const i = tabs.indexOf(document.activeElement as HTMLButtonElement);
+      const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[ke.key];
+      if (i < 0 || next === undefined) return;
+      ke.preventDefault();
+      tabs[(next + tabs.length) % tabs.length].focus();
+    });
   $("presets").innerHTML = Object.entries(PRESETS)
     .map(([k, p]) => `<button type="button" data-preset="${k}">${esc(p.label)}</button>`)
     .join("");
@@ -261,15 +286,15 @@ function bind() {
     renderModelList();
     render();
   });
-  const scrollBehavior = (): ScrollBehavior => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
+  // スクロールの動きは style.css の scroll-behavior に任せる(視差効果を減らす設定では瞬時に移動する)
   $("toModels").addEventListener("click", () => {
     const box = $("modelsBox") as HTMLDetailsElement;
     box.open = true;
-    box.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
+    box.scrollIntoView({ block: "start" });
     $<HTMLInputElement>("mSearch").focus({ preventScroll: true });
   });
   $("toResults").addEventListener("click", () => {
-    $("summary").scrollIntoView({ behavior: scrollBehavior(), block: "start" });
+    $("summary").scrollIntoView({ block: "start" });
   });
   $("copyLink").addEventListener("click", async () => {
     const input = $<HTMLInputElement>("permalink");
@@ -334,7 +359,7 @@ async function boot() {
     `割引料金の出典: ${esc(s.author)}「<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>」(<a href="${esc(s.licenseUrl)}" target="_blank" rel="noopener">CC BY 4.0</a>)。確認日 ${esc(s.checkedOn)}。変更内容: ${esc(s.modifications)}`
   ).join("<br>");
   $("app").hidden = false;
-  if (window.innerWidth > 900) ($("modelsBox") as HTMLDetailsElement).open = true;
+  if (WIDE.matches) ($("modelsBox") as HTMLDetailsElement).open = true;
   bind();
   syncInputs();
   fillFilterOptions();

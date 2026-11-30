@@ -3,6 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="text-scale" content="scale" />
     <title>ざっくり生成AI</title>
     <meta name="description" content="使い方を入れると、生成AIの月額を円でざっくり比べられます。" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='28' fill='none' stroke='%23B5352B' stroke-width='5'/><text x='32' y='42' font-size='26' text-anchor='middle' fill='%23B5352B' font-weight='700'>概</text></svg>" />
@@ -29,16 +31,17 @@
 
       <div id="loadError" class="panel notes" hidden></div>
 
-      <div class="grid" id="app" hidden>
+      <main class="grid" id="app" hidden>
         <form class="panel form" id="form" autocomplete="off">
-          <div class="tabs" role="tablist" aria-label="モデルの種類">
-            <button type="button" role="tab" data-tab="llm">言語モデル</button>
-            <button type="button" role="tab" data-tab="img">画像生成</button>
+          <div class="tabs" role="tablist" aria-label="モデルの種類" focusgroup="tablist nomemory">
+            <button type="button" role="tab" id="tab-llm" data-tab="llm" aria-selected="true" focusgroupstart>言語モデル</button>
+            <button type="button" role="tab" id="tab-img" data-tab="img" aria-selected="false">画像生成</button>
           </div>
 
           <button type="button" class="to-models" id="toModels"><span>比較するモデルを選ぶ <span class="mmeta" id="selCountJump"></span></span><span aria-hidden="true">↓</span></button>
 
-          <fieldset id="fs-llm">
+          <div role="tabpanel" id="fs-llm" aria-labelledby="tab-llm">
+          <fieldset>
             <legend>使い方(1か月あたり)</legend>
             <div class="presets" id="presets" aria-label="よくある使い方"></div>
             <div class="field"><label for="llmN">リクエスト数<small>回/月</small></label><input type="number" id="llmN" min="0" step="1000" /></div>
@@ -56,8 +59,10 @@
             <label class="check"><input type="checkbox" id="llmCache" /><span>コンテキストキャッシュを考慮<small>入力のうちキャッシュから読む割合を指定</small></span></label>
             <div class="field" id="hitRow"><label for="llmHit">キャッシュヒット率<small>入力tokensに対する%</small></label><input type="number" id="llmHit" min="0" max="100" step="5" /></div>
           </fieldset>
+          </div>
 
-          <fieldset id="fs-img" hidden>
+          <div role="tabpanel" id="fs-img" aria-labelledby="tab-img" hidden>
+          <fieldset>
             <legend>使い方(1か月あたり)</legend>
             <div class="field"><label for="imgN">生成枚数<small>枚/月</small></label><input type="number" id="imgN" min="0" step="100" /></div>
             <div class="field"><label for="imgIn">平均入力(プロンプト)<small>tokens/枚</small></label><input type="number" id="imgIn" min="0" step="50" /></div>
@@ -71,6 +76,7 @@
             </div>
             <p class="imgnote">OpenAI・Geminiの試算額は画像出力料金とテキスト入力料金の合計です。入力画像・テキスト出力・検索・部分画像などは別料金です。非対応のモデル・解像度は比較表に理由を表示します。</p>
           </fieldset>
+          </div>
 
           <fieldset>
             <legend>価格の条件と表示</legend>
@@ -88,7 +94,7 @@
 
           <details class="models" id="modelsBox">
             <summary>比較するモデル <span class="mmeta" id="selCount"></span></summary>
-            <div class="mfilter">
+            <search class="mfilter">
               <input type="search" id="mSearch" placeholder="モデル名で検索(例: sonnet, gpt-6)" aria-label="モデルを検索" />
               <div class="mselects">
                 <select id="fVendor" aria-label="開発元"></select>
@@ -96,7 +102,7 @@
                 <select id="fRegion" aria-label="リージョン"></select>
               </div>
               <p class="mmeta" id="mHint"></p>
-            </div>
+            </search>
             <div class="mactions"><button type="button" class="mini" id="selShown">表示中をすべて選ぶ</button><button type="button" class="mini" id="selNone">すべて外す</button><button type="button" class="mini to-results" id="toResults">結果を見る ↓</button></div>
             <div class="mlist" id="mlist"></div>
           </details>
@@ -145,7 +151,7 @@
             </div>
           </div>
         </section>
-      </div>
+      </main>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
