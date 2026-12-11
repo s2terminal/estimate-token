@@ -84,8 +84,11 @@ jobs:
           git push origin HEAD:main
 
       # 価格更新ログのIssueを探し、なければ作る。確認用PRの本文とコメント投稿で使う
+      # Issueへの記録はおまけなので、GitHub APIの一時的な失敗(504など)でジョブを失敗にしない。
+      # ジョブが失敗すると Deploy Pages が動かず、main に入れた価格データがサイトに出なくなる
       - id: issue
         name: Find price update log issue
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -141,6 +144,7 @@ jobs:
 
       - id: log
         name: Log price update report to issue
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ISSUE_NUMBER: ${{ steps.issue.outputs.number }}
