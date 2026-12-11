@@ -170,6 +170,32 @@ jobs:
             gh pr edit "$PR_URL" --body "価格更新ログ: $url" || echo "PR本文の更新に失敗しました(Issueへのリンクは残っています)"
           fi
 
+      # Issueへの記録に失敗したら、実行の警告とジョブサマリーに残す。
+      # 少し待ってから Issue への短いコメントも1回だけ試し、通れば Issue 側にも失敗が残る
+      - id: log_failure
+        name: Record issue log failure
+        if: always() && (steps.issue.outcome == 'failure' || steps.log.outcome == 'failure')
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ steps.issue.outputs.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          msg="価格更新ログ(Issue)への記録に失敗しました。レポートは実行の artifact の out/report-full.md を見てください: $RUN_URL"
+          echo "::warning title=価格更新ログの記録に失敗::$msg"
+          {
+            echo "## 価格更新ログ(Issue)への記録に失敗しました"
+            echo
+            echo "価格データの公開には影響しません。レポートは artifact の out/report-full.md にあります。"
+            echo
+            if [ -f out/report.md ]; then cat out/report.md; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "failed=true" >> "$GITHUB_OUTPUT"
+          if [ -n "$ISSUE_NUMBER" ]; then
+            sleep 30
+            gh issue comment "$ISSUE_NUMBER" --body "$msg" || echo "Issue へのコメントも再び失敗しました"
+          fi
+
       - id: failure_log
         name: Log failure to issue
         if: failure()
@@ -196,6 +222,8 @@ jobs:
           PIPELINE_STATUS: ${{ steps.pipeline.outputs.status }}
           CHANGED: ${{ steps.pipeline.outputs.changed }}
           HAS_NOTES: ${{ steps.pipeline.outputs.notes }}
+          LOG_FAILED: ${{ steps.log_failure.outputs.failed }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           SNAPSHOT: ${{ steps.pipeline.outputs.snapshot }}
           HOLD_RESULT: ${{ steps.hold.outputs.result }}
           REPOSITORY: ${{ github.repository }}
@@ -228,6 +256,9 @@ jobs:
 
           if [ "$HAS_NOTES" = "true" ]; then
             result="$result 要確認の記録があります（価格更新ログを参照）。"
+          fi
+          if [ "$LOG_FAILED" = "true" ]; then
+            result="$result 価格更新ログ(Issue)への記録に失敗しました（実行: $RUN_URL）。"
           fi
           # コメント投稿に失敗した場合やキャンセル時も、概要とIssueへのリンクを残す。
           url="$COMMENT_URL"
