@@ -1,20 +1,20 @@
 {
  "schemaVersion": 1,
- "snapshot": "2026-12-13",
- "generatedAt": "2026-12-13T09:06:36.628Z",
+ "snapshot": "2026-12-14",
+ "generatedAt": "2026-12-14T09:30:58.015Z",
  "baseline": "2026-10-11",
  "sources": {
   "litellm": {
    "commit": "343ab6a568a4d18fea10dcbc9dceedcc00d31f91",
-   "fetchedAt": "2026-12-13T09:06:37.497Z",
+   "fetchedAt": "2026-12-14T09:30:58.716Z",
    "bytes": 5604260,
    "records": 7502
   },
   "modelsDev": {
    "url": "https://models.dev/catalog.json",
-   "fetchedAt": "2026-12-13T09:06:37.054Z",
-   "sha256": "17ad534d404fe0c79d11bd57ca5ddb50d2b3d249a329369889fe0c34820deee2",
-   "bytes": 7528470,
+   "fetchedAt": "2026-12-14T09:30:58.491Z",
+   "sha256": "9ef84198269428434ce6d966440cefe92f5a04d1f3ad6d5e17aeff866ef60e91",
+   "bytes": 7531267,
    "counts": {
     "models": 697,
     "openai": 41,
@@ -26,11 +26,11 @@
     "azure": 98,
     "azure-cognitive-services": 98
    },
-   "etag": "W/\"17ad534d404fe0c79d11bd57ca5ddb50\""
+   "etag": "W/\"9ef84198269428434ce6d966440cefe9\""
   },
   "openrouter": {
-   "fetchedAt": "2026-12-13T09:06:36.900Z",
-   "bytes": 928251
+   "fetchedAt": "2026-12-14T09:30:58.307Z",
+   "bytes": 929188
   },
   "fx": {
    "pair": "USDJPY",
@@ -42487,7 +42487,8 @@
     {
      "modelsDev": {
       "providerId": "amazon-bedrock",
-      "modelId": "zai.glm-5"
+      "modelId": "zai.glm-5",
+      "status": "deprecated"
      },
      "url": "https://models.dev/catalog.json"
     }
@@ -42550,7 +42551,9 @@
     ]
    },
    "reasoning": true,
-   "toolCall": true
+   "toolCall": true,
+   "providerStatus": "deprecated",
+   "recommendationEligible": false
   },
   {
    "id": "glm-5@bedrock:sa-east-1",
@@ -78503,7 +78506,8 @@
     {
      "modelsDev": {
       "providerId": "amazon-bedrock",
-      "modelId": "moonshotai.kimi-k2.5"
+      "modelId": "moonshotai.kimi-k2.5",
+      "status": "deprecated"
      },
      "url": "https://models.dev/catalog.json"
     }
@@ -78567,7 +78571,9 @@
     ]
    },
    "reasoning": true,
-   "toolCall": true
+   "toolCall": true,
+   "providerStatus": "deprecated",
+   "recommendationEligible": false
   },
   {
    "id": "kimi-k2.5@bedrock:sa-east-1",
@@ -89813,7 +89819,8 @@
     {
      "modelsDev": {
       "providerId": "amazon-bedrock",
-      "modelId": "mistral.ministral-3-14b-instruct"
+      "modelId": "mistral.ministral-3-14b-instruct",
+      "status": "deprecated"
      },
      "url": "https://models.dev/catalog.json"
     }
@@ -89877,7 +89884,9 @@
     ]
    },
    "reasoning": false,
-   "toolCall": true
+   "toolCall": true,
+   "providerStatus": "deprecated",
+   "recommendationEligible": false
   },
   {
    "id": "ministral-3-14b-instruct@bedrock:sa-east-1",
@@ -90505,7 +90514,8 @@
     {
      "modelsDev": {
       "providerId": "amazon-bedrock",
-      "modelId": "mistral.ministral-3-3b-instruct"
+      "modelId": "mistral.ministral-3-3b-instruct",
+      "status": "deprecated"
      },
      "url": "https://models.dev/catalog.json"
     }
@@ -90569,7 +90579,9 @@
     ]
    },
    "reasoning": false,
-   "toolCall": true
+   "toolCall": true,
+   "providerStatus": "deprecated",
+   "recommendationEligible": false
   },
   {
    "id": "ministral-3-3b-instruct@bedrock:sa-east-1",
@@ -91197,7 +91209,8 @@
     {
      "modelsDev": {
       "providerId": "amazon-bedrock",
-      "modelId": "mistral.ministral-3-8b-instruct"
+      "modelId": "mistral.ministral-3-8b-instruct",
+      "status": "deprecated"
      },
      "url": "https://models.dev/catalog.json"
     }
@@ -91261,7 +91274,9 @@
     ]
    },
    "reasoning": false,
-   "toolCall": true
+   "toolCall": true,
+   "providerStatus": "deprecated",
+   "recommendationEligible": false
   },
   {
    "id": "ministral-3-8b-instruct@bedrock:sa-east-1",
