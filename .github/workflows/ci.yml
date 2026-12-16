@@ -31,14 +31,4 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run audit
-      # TEMP: 日次更新失敗の調査用。マージ前に削除する
-      - run: |
-          npm run pipeline || true
-          node -e 'const d=require("./public/data/latest.json");for(const m of d.models.filter(m=>m.featured))console.log("FEATURED",m.id);for(const m of d.models.filter(m=>m.recommendationEligible===false&&m.platform!==({OpenAI:"openai",Anthropic:"anthropic",Google:"gemini-api"})[m.vendor]))console.log("INELIGIBLE",m.id,m.canonicalModelId)'
-          grep -n "直販で廃止済み" out/report-full.md || true
-          grep -n -i argon out/report-full.md || true
-          grep -n -A40 "記録すること" out/report-full.md | head -80 || true
-          git diff --stat
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
       - run: npm run check
