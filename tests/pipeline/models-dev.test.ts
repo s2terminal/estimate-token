@@ -171,6 +171,23 @@ describe("日付・公開状態・API検証", () => {
     applyRecommendations([newer, older], catalog.recommendations, today);
     expect(older.featured).toBe(true);
   });
+  it("直販の行が廃止日を過ぎて消えても、他の提供先の同じモデルをおすすめに繰り上げない", () => {
+    const azure = () => ({ ...sol(), id: "gpt-6.1-sol@azure:global", platform: "azure" as const });
+    const retired = new Set(["openai/gpt-6.1-sol"]);
+    const byDate = azure();
+    const result = mergeModels([byDate], normalizeModelsDev(catalogOf({ openai: [offering("gpt-6.1-sol")] })), policy, catalog, today,
+      { blockedOffers: retired, retiredOffers: retired });
+    expect(byDate.recommendationEligible).toBe(false);
+    expect(result.notes).toContain("gpt-6.1-sol@azure:global: 直販で廃止済みのため、おすすめの対象外");
+    const byStatus = azure();
+    merge([byStatus], { openai: [offering("gpt-6.1-sol", { status: "deprecated" })] });
+    expect(byStatus.recommendationEligible).toBe(false);
+    applyRecommendations([byDate, byStatus], catalog.recommendations, today);
+    expect([byDate, byStatus].some(m => m.featured)).toBe(false);
+    const active = azure();
+    merge([active], { openai: [offering("gpt-6.1-sol")] });
+    expect(active.recommendationEligible).toBeUndefined();
+  });
   it("canonicalで同じモデルの提供先違いをまとめ、既存公開IDを維持する", () => {
     const a = sol(), b = { ...sol(), id: "gpt-6.1-sol@azure:global", platform: "azure" as const };
     a.canonicalModelId = b.canonicalModelId = "openai/gpt-6.1-sol";
