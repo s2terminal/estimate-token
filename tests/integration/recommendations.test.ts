@@ -18,7 +18,8 @@ describe("公開データと画面の初期選択", () => {
     expect(ids).toEqual(data.models.filter(m => m.featured).map(m => m.id));
     const selected = models.filter(m => m.featured);
     expect(new Set(selected.map(m => `${m.vendor}|${m.family}`)).size).toBe(selected.length);
-    expect(selected.every(m => ["openai", "anthropic", "gemini-api"].includes(m.platform))).toBe(true);
+    // 失敗時にどの行が直販以外でおすすめになったかをログに出す
+    expect(selected.filter(m => !["openai", "anthropic", "gemini-api"].includes(m.platform)).map(m => m.id)).toEqual([]);
   });
   it("おすすめから外したVertex AIも検索・手動選択・共有リンクでは使える", () => {
     const id = "gemini-3.8-flash@vertex-ai:global";
