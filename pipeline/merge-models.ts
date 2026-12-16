@@ -24,6 +24,7 @@ export interface ModelsDevPolicy {
   metadata: Record<string, string>;
 }
 const FIELDS = ["input", "output", "cacheRead", "cacheWrite"] as const;
+const DIRECT_PROVIDERS = ["openai", "anthropic", "google"];
 export const pricesEqual = (a: number, b: number) => Math.abs(a - b) <= Math.max(1e-8, 1e-5 * Math.max(Math.abs(a), Math.abs(b)));
 const nativeId = (id: string) => id.replace(/^(?:gemini|vertex_ai|bedrock_converse|bedrock|azure_ai|azure)\//, "");
 const ref = (o: ModelsDevOffer): ValueSource => ({ source: "models.dev", providerId: o.providerId, modelId: o.modelId, url: MODELS_DEV_URL });
@@ -115,7 +116,7 @@ function enrich(m: Model, matches: ModelsDevOffer[], data: NormalizedModelsDev, 
   }
 }
 export function mergeModels(models: Model[], data: NormalizedModelsDev, policy: ModelsDevPolicy, catalog: Catalog, today: string,
-  options: { blockedOffers?: Set<string> } = {}): { models: Model[]; notes: string[] } {
+  options: { blockedOffers?: Set<string>; retiredOffers?: Set<string> } = {}): { models: Model[]; notes: string[] } {
   const notes = [...data.notes];
   const byApp = new Map<string, ModelsDevOffer[]>();
   for (const o of data.offers) byApp.set(o.appId, [...(byApp.get(o.appId) ?? []), o]);
@@ -208,6 +209,15 @@ export function mergeModels(models: Model[], data: NormalizedModelsDev, policy: 
     enrich(m, [o], data, policy, notes);
     models.push(m); ids.add(m.id);
     notes.push(`${m.id}: models.devから確認済みモデルを追加`);
+  }
+  // 直販の行が廃止日を過ぎて公開データから消えても、他の提供先の同じモデルをおすすめに繰り上げない。
+  // 直販で廃止済み(LiteLLMの廃止日・models.devのdeprecated)なら、同じ共通モデルの行をおすすめ対象外として公開データに残す。
+  const retired = new Set(data.offers.filter(o => DIRECT_PROVIDERS.includes(o.providerId) &&
+    (o.model.status === "deprecated" || options.retiredOffers?.has(o.platform + "/" + o.modelId)))
+    .map(o => o.canonicalModelId ?? o.providerId + "/" + o.modelId));
+  for (const m of models) if (m.canonicalModelId && retired.has(m.canonicalModelId) && m.recommendationEligible !== false) {
+    m.recommendationEligible = false;
+    notes.push(`${m.id}: 直販で廃止済みのため、おすすめの対象外`);
   }
   models.sort((a,b) => a.id.localeCompare(b.id));
   return { models, notes };
