@@ -34,8 +34,8 @@ jobs:
       # TEMP: 日次更新失敗の調査用。マージ前に削除する
       - run: |
           npm run pipeline || true
-          node -e 'const d=require("./public/data/latest.json");for(const m of d.models.filter(m=>/gemini-4-argon/.test(m.family)||/argon/.test(m.id)))console.log("ARGON",m.id,m.family,m.status,m.providerStatus,m.recommendationEligible,m.releaseDate,m.canonicalModelId,m.featured,JSON.stringify(m.prices.map(r=>[r.tier,r.minPromptTokens,r.input,r.output])))'
-          git diff -U0 public/data/latest.json | grep -n -i -B3 -A3 argon | head -80 || true
+          node -e 'const d=require("./public/data/latest.json");for(const m of d.models.filter(m=>m.featured))console.log("FEATURED",m.id);for(const m of d.models.filter(m=>m.recommendationEligible===false&&m.platform!==({OpenAI:"openai",Anthropic:"anthropic",Google:"gemini-api"})[m.vendor]))console.log("INELIGIBLE",m.id,m.canonicalModelId)'
+          grep -n "直販で廃止済み" out/report-full.md || true
           grep -n -i argon out/report-full.md || true
           grep -n -A40 "記録すること" out/report-full.md | head -80 || true
           git diff --stat
