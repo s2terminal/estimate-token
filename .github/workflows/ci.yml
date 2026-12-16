@@ -31,4 +31,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run audit
+      # TEMP: 日次更新失敗の調査用。マージ前に削除する
+      - run: |
+          npm run pipeline || true
+          node -e 'const d=require("./public/data/latest.json");const p=new Map(d.models.map(m=>[m.id,m]));for(const m of d.models.filter(m=>m.featured))console.log("FEATURED",m.id,m.family,m.releaseDate,m.canonicalModelId);for(const m of d.models.filter(m=>m.firstSeen==="2026-12-16"))console.log("NEW",m.id,m.releaseDate,m.status,m.providerStatus,JSON.stringify(m.prices[0]))'
+          grep -n -A40 "記録すること" out/report-full.md | head -80 || true
+          git diff --stat
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - run: npm run check
