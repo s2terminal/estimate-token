@@ -42,10 +42,10 @@ describe("models.devの公開スキーマ・差分・出典", () => {
     const diff = diffData(a, b);
     expect(diff.up.some(n => n.includes("cacheWrite1h"))).toBe(true);
     expect(diff.sourceChanges.some(n => n.includes("models.dev"))).toBe(true);
-    const report = diffMarkdown(diff, { stop: [], notes: [] }, b, { mismatches: [], candidates: [], unparsed: [], unsupportedImages: [] });
+    const report = diffMarkdown(diff, { stop: [], hold: [], notes: [] }, b, { mismatches: [], candidates: [], unparsed: [], unsupportedImages: [] });
     expect(report).toContain("SHA-256=");
     expect(report).toContain("採用元変更");
-    expect(evaluateGates(a, b, loadGates()).stop.some(n => n.includes("cacheWrite1h"))).toBe(true);
+    expect(evaluateGates(a, b, loadGates()).hold.some(h => h.reasons.some(n => n.includes("cacheWrite1h")))).toBe(true);
   });
   it("models.devのサイズ・provider別件数・source欠落を統合モデル総数とは別に検出する", () => {
     const a = enriched(), b = structuredClone(a);

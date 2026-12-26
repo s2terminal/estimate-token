@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PriceData } from "../../shared/types.ts";
 import { loadGates } from "../../pipeline/config.ts";
-import { checkFx, dropZeroedRetiring, evaluateGates, isRetiring, validateSchema } from "../../pipeline/validate.ts";
+import { applyHolds, checkFx, dropZeroedRetiring, evaluateGates, isRetiring, validateSchema } from "../../pipeline/validate.ts";
 import { findModel, sampleData } from "../support/fixtures.ts";
 
 const gates = loadGates();
@@ -27,7 +27,7 @@ describe("validateSchema", () => {
 describe("evaluateGates", () => {
   it("前回と同じなら止めない", () => {
     const d = sampleData();
-    expect(evaluateGates(d, structuredClone(d), gates)).toEqual({ stop: [], notes: [] });
+    expect(evaluateGates(d, structuredClone(d), gates)).toEqual({ stop: [], hold: [], notes: [] });
   });
 
   it("件数が半減したら止める", () => {
@@ -43,14 +43,47 @@ describe("evaluateGates", () => {
     { label: "入力が60%増", id: "gpt-6.1-sol@openai:global", field: "input", value: 3.2, reason: "大きな値変わり" },
     { label: "画像出力が100%増", id: "gpt-image-2@openai:global", field: "imageOutput", value: 60, reason: "大きな値変わり" },
     { label: "画像出力が欠落", id: "gpt-image-2@openai:global", field: "imageOutput", value: undefined, reason: "単価が0になった" },
-  ] as const)("$labelなら公開を止める", ({ id, field, value, reason }) => {
+  ] as const)("$labelなら、その価格だけ保留する", ({ id, field, value, reason }) => {
     const prev = sampleData(), next = structuredClone(prev);
     const rule = findModel(next.models, id).prices[0];
     if (value === undefined) { delete rule[field]; delete rule.provenance?.[field]; }
     else rule[field] = value;
-    expect(evaluateGates(prev, next, gates).stop).toEqual([
-      expect.stringContaining(`${reason}: ${id} standard ${field}`),
-    ]);
+    const r = evaluateGates(prev, next, gates);
+    expect(r.stop).toEqual([]);
+    expect(r.hold).toEqual([{ id, tier: "standard", reasons: [expect.stringContaining(`${reason}: ${id} standard ${field}`)] }]);
+  });
+
+  it("保留した料金区分だけ前回の値に戻し、ほかの変更は残す", () => {
+    const prev = sampleData(), next = structuredClone(prev);
+    const [first] = target(next).prices;
+    first.input = first.input! * 2;
+    first.output = first.output! * 1.2; // 同じ区分は一緒に戻す
+    const other = next.models.find((m) => m.id !== target(next).id && m.prices[0].input)!;
+    other.prices[0].input = other.prices[0].input! * 1.2;
+    const { hold } = evaluateGates(prev, next, gates);
+    const out = applyHolds(prev, next, hold);
+    expect(target(out).prices).toEqual(target(prev).prices);
+    expect(findModel(out.models, other.id)).toEqual(other);
+    expect(target(next).prices[0].input).toBe(first.input); // 確認用PRに載せる元データは変えない
+    // マージするまで翌日も同じ価格だけを保留する
+    expect(evaluateGates(out, next, gates).hold).toEqual(hold);
+    // マージ後は保留しない
+    expect(evaluateGates(next, structuredClone(next), gates).hold).toEqual([]);
+  });
+
+  it("料金区分ごと消えたら前回の区分を戻す", () => {
+    const prev = sampleData(), next = structuredClone(prev);
+    const tier = target(prev).prices[0].tier;
+    target(next).prices = target(next).prices.filter((r) => r.tier !== tier);
+    const out = applyHolds(prev, next, evaluateGates(prev, next, gates).hold);
+    expect(target(out).prices.filter((r) => r.tier === tier)).toEqual(target(prev).prices.filter((r) => r.tier === tier));
+  });
+
+  it("保留するモデルが上限を超えたら全体を止める", () => {
+    const prev = sampleData(), next = structuredClone(prev);
+    target(next).prices[0].input = target(next).prices[0].input! * 2;
+    const strict = { ...gates, hold: { maxModels: 0 } };
+    expect(evaluateGates(prev, next, strict).stop).toEqual([expect.stringContaining("保留する価格が多すぎる")]);
   });
 
   it("±10〜50%は公開して記録する", () => {
@@ -126,11 +159,11 @@ describe("古い・提供終了・プレビュー版モデル", () => {
     expect(evaluateGates(prev, next, gates).stop).toEqual([]);
   });
 
-  it("新しいモデルは従来どおり止める", () => {
+  it("新しいモデルは価格を保留する", () => {
     const prev = sampleData(), next = structuredClone(prev);
     target(next).prices[0].input = 0;
     expect(dropZeroedRetiring(prev, next, gates)).toEqual([]);
-    expect(evaluateGates(prev, next, gates).stop).toHaveLength(1);
+    expect(evaluateGates(prev, next, gates).hold).toHaveLength(1);
   });
 });
 

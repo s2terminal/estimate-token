@@ -44,7 +44,7 @@ describe("画像換算未対応モデルの更新レポート", () => {
     const prev = sampleData(), next = structuredClone(prev);
     next.models.push(unknown());
     const unsupported = unsupportedImageModels(next.models, prev.models);
-    const report = diffMarkdown(diffData(prev, next), { stop: [], notes: [] }, next, {
+    const report = diffMarkdown(diffData(prev, next), { stop: [], hold: [], notes: [] }, next, {
       mismatches: [], candidates: [], unparsed: [],
       unsupportedImages: unsupported.all.map((m) => `${m.id} — ${m.reason}`),
     });

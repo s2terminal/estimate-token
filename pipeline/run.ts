@@ -12,7 +12,7 @@ import { diffData, diffMarkdown, fitMarkdown, GITHUB_BODY_LIMIT, ISSUE_COMMENT_L
 import { fetchAll, readRaw } from "./fetch.ts";
 import { unsupportedImageModels } from "./image-tokens.ts";
 import { applyRecommendations } from "./recommend.ts";
-import { checkFx, dropZeroedRetiring, evaluateGates } from "./validate.ts";
+import { applyHolds, checkFx, dropZeroedRetiring, evaluateGates } from "./validate.ts";
 
 const args = new Set(process.argv.slice(2));
 const option = (name: string, fallback: string) => process.argv.find(a => a.startsWith(name + "="))?.slice(name.length + 1) ?? fallback;
@@ -55,7 +55,7 @@ async function main() {
       ? { pair: "USDJPY" as const, rate: src.fx?.rate ?? 150, date: src.fx?.date ?? today, ...(src.fx ? {} : { stale: true }) }
       : { ...prev.sources.fx, stale: true };
 
-  const next: PriceData = {
+  const latest: PriceData = {
     schemaVersion: 1,
     snapshot: today,
     generatedAt: now.toISOString(),
@@ -81,11 +81,16 @@ async function main() {
     models,
   };
 
-  notes.push(...dropZeroedRetiring(prev, next, gates));
-  const gate = evaluateGates(prev, next, gates);
+  notes.push(...dropZeroedRetiring(prev, latest, gates));
+  const gate = evaluateGates(prev, latest, gates);
   gate.stop.push(...src.rejected);
   gate.notes.unshift(...notes);
   if (args.has("--force-stop")) gate.stop.push("テスト用の強制フラグ(--force-stop)");
+
+  // 全体を止めない日は、大きく変わった価格だけ前回の値に戻して公開し、新しい値は確認用PRに載せる
+  const held = !gate.stop.length && gate.hold.length > 0;
+  const next = held ? applyHolds(prev!, latest, gate.hold) : latest;
+  if (held) applyRecommendations(next.models, catalog.recommendations, today);
 
   const changed = !prev || contentHash(prev) !== contentHash(next);
   const report = diffMarkdown(diffData(prev, next), gate, next, {
@@ -100,6 +105,8 @@ async function main() {
     mkdirSync(`${ROOT}public/data`, { recursive: true });
     writeFileSync(DATA_PATH, JSON.stringify(next, null, 1) + "\n");
   }
+  // 確認用PRに入れるデータ。保留のときは公開データとの差が保留した価格だけになる
+  if (held) writeFileSync(`${OUT_DIR}/review.json`, JSON.stringify(latest, null, 1) + "\n");
   // report.md は Issue コメントに使う。Actions では全文(report-full.md)が artifact に残るので短く切り、
   // artifact のないローカル実行では GitHub の上限まで載せる
   const env = process.env;
@@ -110,12 +117,13 @@ async function main() {
   const hasNotes = gate.notes.length + cc.mismatches.length + cc.candidates.length > 0;
   writeFileSync(`${OUT_DIR}/gate.json`, JSON.stringify({ status, changed, hasNotes, ...gate }, null, 2));
   // 止めた理由が同じなら同じ確認用PRを使い回すための鍵
-  const stopKey = createHash("sha256").update(JSON.stringify([...gate.stop].sort())).digest("hex").slice(0, 12);
+  const stopKey = createHash("sha256").update(JSON.stringify([...gate.stop, ...gate.hold.flatMap((h) => h.reasons)].sort())).digest("hex").slice(0, 12);
   if (process.env.GITHUB_OUTPUT)
-    appendFileSync(process.env.GITHUB_OUTPUT, `status=${status}\nchanged=${changed}\nnotes=${hasNotes}\nsnapshot=${today}\nstop_key=${stopKey}\n`);
+    appendFileSync(process.env.GITHUB_OUTPUT, `status=${status}\nchanged=${changed}\nnotes=${hasNotes}\nheld=${held}\nsnapshot=${today}\nstop_key=${stopKey}\n`);
 
   console.log(`snapshot=${today} models=${models.length} (review ${cc.mismatches.length}, candidates ${cc.candidates.length}) changed=${changed} status=${status}`);
   for (const s of gate.stop) console.log(`STOP: ${s}`);
+  for (const h of gate.hold) for (const s of h.reasons) console.log(`HOLD: ${s}`);
 }
 
 main().catch((e) => {
