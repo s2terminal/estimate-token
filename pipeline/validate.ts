@@ -1,4 +1,4 @@
-import type { Model, PriceData, PriceRule, ValueSource } from "../shared/types.ts";
+import type { Model, PriceData, PriceRule, Tier, ValueSource } from "../shared/types.ts";
 import type { Gates } from "./config.ts";
 import { releaseDate } from "./recommend.ts";
 
@@ -76,9 +76,18 @@ export function validateSchema(d: PriceData): string[] {
   return errs;
 }
 
+/** 価格を前回のまま据え置く単位(モデル × 料金区分)と、その理由 */
+export interface PriceHold {
+  id: string;
+  tier: Tier;
+  reasons: string[];
+}
+
 export interface GateResult {
   /** 1つでもあれば公開を止める */
   stop: string[];
+  /** この価格だけ前回の値を据え置き、ほかは公開する */
+  hold: PriceHold[];
   /** 公開するが Issue に記録する */
   notes: string[];
 }
@@ -125,7 +134,8 @@ const changePct = (a: number, b: number) => ((b - a) / a) * 100;
 export function evaluateGates(prev: PriceData | null, next: PriceData, gates: Gates): GateResult {
   const stop = validateSchema(next).map((e) => `スキーマ検証: ${e}`);
   const notes: string[] = [];
-  if (!prev) return { stop, notes };
+  const hold: PriceHold[] = [];
+  if (!prev) return { stop, hold, notes };
 
   for (const src of ["litellm", "openrouter"] as const) {
     const a = prev.sources[src].bytes, b = next.sources[src].bytes;
@@ -151,6 +161,11 @@ export function evaluateGates(prev: PriceData | null, next: PriceData, gates: Ga
     if (!nm) continue;
     const retiring = isRetiring(nm, next.snapshot, gates);
     const rules = new Map(nm.prices.map((r) => [ruleKey(r), r]));
+    const holdPrice = (tier: Tier, reason: string) => {
+      const same = hold.find((h) => h.id === pm.id && h.tier === tier);
+      if (same) same.reasons.push(reason);
+      else hold.push({ id: pm.id, tier, reasons: [reason] });
+    };
     for (const pr of pm.prices) {
       const nr = rules.get(ruleKey(pr));
       for (const [f, a] of Object.entries(ruleValues(pr))) {
@@ -162,16 +177,37 @@ export function evaluateGates(prev: PriceData | null, next: PriceData, gates: Ga
           if (retiring) notes.push(!nr ? `古い・提供終了・プレビュー版モデルの価格ルールがなくなった(掲載から外した): ${label} ${a} → なし`
             : b === 0 ? `古い・提供終了・プレビュー版モデルの単価が0になった(価格ルールを外す): ${label} ${a} → 0`
             : `古い・提供終了・プレビュー版モデルの単価が欠落(空欄のまま掲載): ${label} ${a} → 欠落`);
-          else stop.push(`単価が0になった: ${label} ${a} → ${b ?? "欠落"}`);
+          else holdPrice(pr.tier, `単価が0になった: ${label} ${a} → ${b ?? "欠落"}`);
           continue;
         }
         const c = changePct(a, b);
-        if (Math.abs(c) > gates.price.stopChangePct) stop.push(`大きな値変わり: ${label} ${a} → ${b}(${fmtPct(c)})`);
+        if (Math.abs(c) > gates.price.stopChangePct) holdPrice(pr.tier, `大きな値変わり: ${label} ${a} → ${b}(${fmtPct(c)})`);
         else if (Math.abs(c) >= gates.price.noteChangePct) notes.push(`値変わり: ${label} ${a} → ${b}(${fmtPct(c)})`);
       }
     }
   }
-  return { stop, notes };
+  // 多数のモデルが一度に大きく変わったら、個別の改定ではなく取得元の異常とみなして全体を止める
+  const heldModels = new Set(hold.map((h) => h.id)).size;
+  if (heldModels > gates.hold.maxModels)
+    stop.push(`保留する価格が多すぎる: ${heldModels}モデル(上限 ${gates.hold.maxModels})`);
+  return { stop, hold, notes };
+}
+
+/** 保留した価格を前回の値に戻す。input と output の時点がずれないよう、モデル × 料金区分の価格ルールをまとめて戻す */
+export function applyHolds(prev: PriceData, next: PriceData, hold: PriceHold[]): PriceData {
+  const out = structuredClone(next);
+  const prevById = new Map(prev.models.map((m) => [m.id, m]));
+  const nextById = new Map(out.models.map((m) => [m.id, m]));
+  for (const { id, tier } of hold) {
+    const pm = prevById.get(id), nm = nextById.get(id);
+    if (!pm || !nm) continue;
+    const before = structuredClone(pm.prices.filter((r) => r.tier === tier));
+    const at = nm.prices.findIndex((r) => r.tier === tier);
+    const others = nm.prices.filter((r) => r.tier !== tier);
+    others.splice(at < 0 ? others.length : at, 0, ...before);
+    nm.prices = others;
+  }
+  return out;
 }
 
 export const fmtPct = (c: number) => `${c > 0 ? "+" : ""}${Math.round(c * 10) / 10}%`;

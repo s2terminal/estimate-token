@@ -78,6 +78,11 @@ export function diffMarkdown(
     "### 止めた理由",
     list(gate.stop),
     "",
+    ...(gate.hold.length ? [
+      gate.stop.length ? "### 大きく変わった価格" : "### 保留した価格(前回の値のまま公開)",
+      list(gate.hold.flatMap((h) => h.reasons)),
+      "",
+    ] : []),
     "### 記録すること",
     list([...gate.notes, ...extra.mismatches], Infinity),
     "",

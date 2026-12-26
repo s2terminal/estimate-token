@@ -31,6 +31,7 @@ export interface Gates {
   fetch: { minSizeRatio: number };
   count: { maxDropPct: number };
   price: { stopChangePct: number; noteChangePct: number };
+  hold: { maxModels: number };
   crosscheck: { mismatchPct: number };
   fx: { maxChangePct: number };
   newModel: { days: number; openrouterRecentDays: number };

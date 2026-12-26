@@ -4,8 +4,10 @@ fetch:
 count:
   maxDropPct: 10           # 対象モデル数が前回から10%以上減ったら止める
 price:
-  stopChangePct: 50        # 同じ価格ルールで±50%超の変化は止める
+  stopChangePct: 50        # 同じ価格ルールで±50%超の変化は、その価格だけ保留して前回の値を据え置く
   noteChangePct: 10        # ±10〜50%は公開してIssueに記録
+hold:
+  maxModels: 30            # 価格を保留するモデルがこの数を超えたら、取得元の異常とみなして全体を止める
 crosscheck:
   mismatchPct: 20          # 直販モデルのLiteLLM値とOpenRouter値の差が20%超なら「要確認」
 fx:

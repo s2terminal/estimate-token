@@ -103,19 +103,23 @@ jobs:
           echo "number=$num" >> "$GITHUB_OUTPUT"
           echo "url=${{ github.server_url }}/${{ github.repository }}/issues/$num" >> "$GITHUB_OUTPUT"
 
+      # 全体を止めた日と、一部の価格を保留した日に確認用PRを出す。
+      # 保留の日は公開済みの main から枝を切るので、PRの差分は保留した価格だけになる。
       # 止めた理由が同じなら新しいPRは作らない: 開いているPRは最新データで更新し、閉じたPRは作り直さずIssueに記録する
       - id: hold
-        name: Hold (gate stopped → open or update a PR)
-        if: steps.pipeline.outputs.status == 'stop' && steps.pipeline.outputs.changed == 'true'
+        name: Hold (gate stopped or prices held → open or update a PR)
+        if: (steps.pipeline.outputs.status == 'stop' && steps.pipeline.outputs.changed == 'true') || steps.pipeline.outputs.held == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SNAPSHOT: ${{ steps.pipeline.outputs.snapshot }}
           STOP_KEY: ${{ steps.pipeline.outputs.stop_key }}
+          HELD: ${{ steps.pipeline.outputs.held }}
           ISSUE_URL: ${{ steps.issue.outputs.url }}
           PR_BASE_URL: ${{ github.server_url }}/${{ github.repository }}/pull
         run: |
           branch="prices/hold-$STOP_KEY"
           title="価格データの更新を止めました($SNAPSHOT)"
+          if [ "$HELD" = "true" ]; then title="保留した価格を確認してください($SNAPSHOT)"; fi
           read -r num state < <(gh pr list --state all --head "$branch" --limit 1 --json number,state \
             --jq '.[0] // empty | "\(.number) \(.state)"') || true
           if [ -n "${state:-}" ] && [ "$state" != "OPEN" ]; then
@@ -127,6 +131,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$branch"
+          if [ "$HELD" = "true" ]; then cp out/review.json public/data/latest.json; fi
           git add public/data/latest.json
           git commit -m "chore(data): 価格データの更新(要確認) $SNAPSHOT"
           git push --force origin "$branch"
@@ -226,6 +231,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           SNAPSHOT: ${{ steps.pipeline.outputs.snapshot }}
           HOLD_RESULT: ${{ steps.hold.outputs.result }}
+          HELD: ${{ steps.pipeline.outputs.held }}
           REPOSITORY: ${{ github.repository }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           COMMENT_URL: ${{ steps.failure_log.outputs.comment_url || steps.log.outputs.comment_url }}
@@ -243,16 +249,19 @@ jobs:
             result="⏹️ 日次の価格更新がキャンセルされました。"
           elif [ "$PIPELINE_STATUS" = "stop" ]; then
             result="⚠️ 品質ゲートで価格更新を停止しました。"
-            case "$HOLD_RESULT" in
-              created) result="$result 確認用PRを作成しました。" ;;
-              updated) result="$result 同じ理由の確認用PRを更新しました。" ;;
-              skipped) result="$result 同じ理由のPRは閉じられているため作り直していません。" ;;
-            esac
           elif [ "$CHANGED" = "true" ]; then
             result="✅ 日次の価格更新をmainへ反映しました。"
           else
             result="✅ 日次の価格更新が完了しました（変更なし）。"
           fi
+          if [ "$HELD" = "true" ]; then
+            result="$result ⏸️ 大きく変わった価格は前回の値のまま保留しています。"
+          fi
+          case "$HOLD_RESULT" in
+            created) result="$result 確認用PRを作成しました。" ;;
+            updated) result="$result 同じ理由の確認用PRを更新しました。" ;;
+            skipped) result="$result 同じ理由のPRは閉じられているため作り直していません。" ;;
+          esac
 
           if [ "$HAS_NOTES" = "true" ]; then
             result="$result 要確認の記録があります（価格更新ログを参照）。"
