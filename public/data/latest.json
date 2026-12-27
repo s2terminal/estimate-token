@@ -1,22 +1,23 @@
 {
  "schemaVersion": 1,
- "snapshot": "2026-12-26",
- "generatedAt": "2026-12-26T01:11:31.968Z",
+ "snapshot": "2026-12-27",
+ "generatedAt": "2026-12-27T00:50:00.534Z",
  "baseline": "2026-10-11",
  "sources": {
   "litellm": {
    "commit": "f5562011bc16a762346d7cfcc197e41313c78d05",
    "fetchedAt": "2026-12-26T01:11:32.972Z",
    "bytes": 6783993,
-   "records": 7918
+   "records": 7918,
+   "stale": true
   },
   "modelsDev": {
    "url": "https://models.dev/catalog.json",
-   "fetchedAt": "2026-12-26T01:11:32.440Z",
-   "sha256": "2e666b46ef880b8fa0621d02cae85bb4c1870b9d0f0483e7c7b843578aecaf74",
-   "bytes": 8209693,
+   "fetchedAt": "2026-12-27T00:50:01.277Z",
+   "sha256": "ff5cfdee0e1c7a822ecfc7ecbefe09a3421b4370b08f6b06de1eaf3f3bc64532",
+   "bytes": 8226032,
    "counts": {
-    "models": 736,
+    "models": 737,
     "openai": 41,
     "anthropic": 18,
     "google": 37,
@@ -26,11 +27,11 @@
     "azure": 112,
     "azure-cognitive-services": 112
    },
-   "etag": "W/\"2e666b46ef880b8fa0621d02cae85bb4\""
+   "etag": "W/\"ff5cfdee0e1c7a822ecfc7ecbefe09a3\""
   },
   "openrouter": {
-   "fetchedAt": "2026-12-26T01:11:32.286Z",
-   "bytes": 985841
+   "fetchedAt": "2026-12-27T00:50:00.936Z",
+   "bytes": 995376
   },
   "fx": {
    "pair": "USDJPY",
