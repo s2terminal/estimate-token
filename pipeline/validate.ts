@@ -76,11 +76,21 @@ export function validateSchema(d: PriceData): string[] {
   return errs;
 }
 
+/** 保留の原因になった単価の変化。after がないのは単価の欠落 */
+export interface PriceChange {
+  field: string;
+  minPromptTokens: number;
+  before: number;
+  after?: number;
+}
+
 /** 価格を前回のまま据え置く単位(モデル × 料金区分)と、その理由 */
 export interface PriceHold {
   id: string;
   tier: Tier;
   reasons: string[];
+  /** reasons と同じ内容の構造化データ。確認用PRの本文に使う */
+  changes: PriceChange[];
 }
 
 export interface GateResult {
@@ -161,27 +171,30 @@ export function evaluateGates(prev: PriceData | null, next: PriceData, gates: Ga
     if (!nm) continue;
     const retiring = isRetiring(nm, next.snapshot, gates);
     const rules = new Map(nm.prices.map((r) => [ruleKey(r), r]));
-    const holdPrice = (tier: Tier, reason: string) => {
+    const holdPrice = (tier: Tier, reason: string, change: PriceChange) => {
       const same = hold.find((h) => h.id === pm.id && h.tier === tier);
-      if (same) same.reasons.push(reason);
-      else hold.push({ id: pm.id, tier, reasons: [reason] });
+      if (same) {
+        same.reasons.push(reason);
+        same.changes.push(change);
+      } else hold.push({ id: pm.id, tier, reasons: [reason], changes: [change] });
     };
     for (const pr of pm.prices) {
       const nr = rules.get(ruleKey(pr));
       for (const [f, a] of Object.entries(ruleValues(pr))) {
         if (!(a && a > 0)) continue;
         const b = nr ? ruleValues(nr)[f] : undefined;
+        const change: PriceChange = { field: f, minPromptTokens: pr.minPromptTokens, before: a, after: b };
         const label = `${pm.id} ${pr.tier}${pr.minPromptTokens ? `(>${pr.minPromptTokens / 1000}K)` : ""} ${f}`;
         if (!b) {
           // 0の価格ルールは dropZeroedRetiring で外している。単価だけ欠落したルールは他の単価を活かすため空欄のまま掲載する
           if (retiring) notes.push(!nr ? `古い・提供終了・プレビュー版モデルの価格ルールがなくなった(掲載から外した): ${label} ${a} → なし`
             : b === 0 ? `古い・提供終了・プレビュー版モデルの単価が0になった(価格ルールを外す): ${label} ${a} → 0`
             : `古い・提供終了・プレビュー版モデルの単価が欠落(空欄のまま掲載): ${label} ${a} → 欠落`);
-          else holdPrice(pr.tier, `単価が0になった: ${label} ${a} → ${b ?? "欠落"}`);
+          else holdPrice(pr.tier, `単価が0になった: ${label} ${a} → ${b ?? "欠落"}`, change);
           continue;
         }
         const c = changePct(a, b);
-        if (Math.abs(c) > gates.price.stopChangePct) holdPrice(pr.tier, `大きな値変わり: ${label} ${a} → ${b}(${fmtPct(c)})`);
+        if (Math.abs(c) > gates.price.stopChangePct) holdPrice(pr.tier, `大きな値変わり: ${label} ${a} → ${b}(${fmtPct(c)})`, change);
         else if (Math.abs(c) >= gates.price.noteChangePct) notes.push(`値変わり: ${label} ${a} → ${b}(${fmtPct(c)})`);
       }
     }

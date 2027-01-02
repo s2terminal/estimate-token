@@ -1,6 +1,7 @@
 /* 日次更新パイプライン: fetch → select → normalize → cross-check → validate → diff
    使い方: npm run pipeline [-- --offline] [-- --force-stop]
-   出力: public/data/latest.json(中身が変わったときだけ)、out/report.md(Issue コメント用。Actions では約1000文字)、out/report-full.md、out/gate.json */
+   出力: public/data/latest.json(中身が変わったときだけ)、out/report.md(Issue コメント用。Actions では約1000文字)、out/report-full.md、out/gate.json、
+   out/hold-reason.md(更新を止めた・価格を保留したときだけ。確認用PRの本文用) */
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { PriceData } from "../shared/types.ts";
@@ -10,6 +11,7 @@ import { contentHash } from "./content.ts";
 import { crossCheck, vendorNotes } from "./crosscheck.ts";
 import { diffData, diffMarkdown, fitMarkdown, GITHUB_BODY_LIMIT, ISSUE_COMMENT_LIMIT } from "./diff.ts";
 import { fetchAll, readRaw } from "./fetch.ts";
+import { holdReasonMarkdown } from "./hold-reason.ts";
 import { unsupportedImageModels } from "./image-tokens.ts";
 import { applyRecommendations } from "./recommend.ts";
 import { applyHolds, checkFx, dropZeroedRetiring, evaluateGates } from "./validate.ts";
@@ -113,6 +115,7 @@ async function main() {
   const runUrl = env.GITHUB_RUN_ID ? `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}` : undefined;
   writeFileSync(`${OUT_DIR}/report.md`, fitMarkdown(report, runUrl, runUrl ? ISSUE_COMMENT_LIMIT : GITHUB_BODY_LIMIT));
   writeFileSync(`${OUT_DIR}/report-full.md`, report);
+  if (gate.stop.length || held) writeFileSync(`${OUT_DIR}/hold-reason.md`, fitMarkdown(holdReasonMarkdown(gate, latest), runUrl));
   const status = gate.stop.length ? "stop" : "pass";
   const hasNotes = gate.notes.length + cc.mismatches.length + cc.candidates.length > 0;
   writeFileSync(`${OUT_DIR}/gate.json`, JSON.stringify({ status, changed, hasNotes, ...gate }, null, 2));
