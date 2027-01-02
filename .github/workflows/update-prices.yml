@@ -135,14 +135,14 @@ jobs:
           git add public/data/latest.json
           git commit -m "chore(data): 価格データの更新(要確認) $SNAPSHOT"
           git push --force origin "$branch"
-          # 本文は価格更新ログへのリンクだけ。コメント投稿後にそのコメントへのリンクへ差し替える
-          body="価格更新ログ: $ISSUE_URL"
+          # 本文は止めた原因と価格更新ログへのリンク。リンクはコメント投稿後にそのコメントへのリンクへ差し替える
+          { cat out/hold-reason.md; echo; echo "価格更新ログ: $ISSUE_URL"; } > out/pr-body.md
           if [ -n "${num:-}" ]; then
-            gh pr edit "$num" --title "$title" --body "$body"
+            gh pr edit "$num" --title "$title" --body-file out/pr-body.md
             echo "result=updated" >> "$GITHUB_OUTPUT"
             echo "pr_url=$PR_BASE_URL/$num" >> "$GITHUB_OUTPUT"
           else
-            url=$(gh pr create --base main --head "$branch" --title "$title" --body "$body")
+            url=$(gh pr create --base main --head "$branch" --title "$title" --body-file out/pr-body.md)
             echo "result=created" >> "$GITHUB_OUTPUT"
             echo "pr_url=$url" >> "$GITHUB_OUTPUT"
           fi
@@ -172,7 +172,8 @@ jobs:
           url=$(gh issue comment "$ISSUE_NUMBER" --body-file out/comment.md)
           echo "comment_url=$url" >> "$GITHUB_OUTPUT"
           if [ "$HOLD_RESULT" = "created" ] || [ "$HOLD_RESULT" = "updated" ]; then
-            gh pr edit "$PR_URL" --body "価格更新ログ: $url" || echo "PR本文の更新に失敗しました(Issueへのリンクは残っています)"
+            { cat out/hold-reason.md; echo; echo "価格更新ログ: $url"; } > out/pr-body.md
+            gh pr edit "$PR_URL" --body-file out/pr-body.md || echo "PR本文の更新に失敗しました(Issueへのリンクは残っています)"
           fi
 
       # Issueへの記録に失敗したら、実行の警告とジョブサマリーに残す。

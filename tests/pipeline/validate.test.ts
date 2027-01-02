@@ -50,7 +50,7 @@ describe("evaluateGates", () => {
     else rule[field] = value;
     const r = evaluateGates(prev, next, gates);
     expect(r.stop).toEqual([]);
-    expect(r.hold).toEqual([{ id, tier: "standard", reasons: [expect.stringContaining(`${reason}: ${id} standard ${field}`)] }]);
+    expect(r.hold).toEqual([{ id, tier: "standard", reasons: [expect.stringContaining(`${reason}: ${id} standard ${field}`)], changes: [expect.objectContaining({ field })] }]);
   });
 
   it("保留した料金区分だけ前回の値に戻し、ほかの変更は残す", () => {
